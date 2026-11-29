@@ -11,7 +11,8 @@
     "preview": "wrangler pages dev dist --port 8788",
     "d1:create": "wrangler d1 create guandan-scoreboard",
     "d1:migrate:local": "wrangler d1 migrations apply guandan-scoreboard --local",
-    "d1:migrate:remote": "wrangler d1 migrations apply guandan-scoreboard --remote"
+    "d1:migrate:remote": "wrangler d1 migrations apply guandan-scoreboard --remote",
+    "d1:seed:local": "wrangler d1 execute guandan-scoreboard --local --persist-to .wrangler/state --file ./seeds/local-demo.sql"
   },
   "dependencies": {
     "react": "^19.3.1",

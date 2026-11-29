@@ -782,7 +782,8 @@
 
 .field-label input,
 .field-label select,
-.team-fieldset > input {
+.team-fieldset > input,
+.player-name-picker > input {
   width: 100%;
   min-height: 39px;
   padding: 9px 11px;
@@ -796,9 +797,106 @@
 
 .field-label input:focus,
 .field-label select:focus,
-.team-fieldset > input:focus {
+.team-fieldset > input:focus,
+.player-name-picker > input:focus {
   border-color: #b86a5a;
   outline: 2px solid #b86a5a33;
+}
+
+.player-name-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.player-name-picker:focus-within {
+  z-index: 10;
+}
+
+.player-name-picker > input {
+  padding-right: 38px;
+}
+
+.player-name-picker-toggle {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  width: 36px;
+  height: 37px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 0 6px 6px 0;
+  background: transparent;
+  color: #8d8174;
+  cursor: pointer;
+}
+
+.player-name-picker-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.player-name-picker-toggle:focus-visible,
+.player-name-options button:focus-visible {
+  outline: 2px solid #b86a5a;
+  outline-offset: -2px;
+}
+
+.player-name-picker-toggle svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+  transition: transform 120ms ease;
+}
+
+.player-name-picker-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.player-name-options {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 20;
+  max-height: min(220px, 35vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #e5dfd4;
+  border-radius: 7px;
+  background: #fffefa;
+  box-shadow: 0 8px 20px rgb(52 39 27 / 14%);
+  -webkit-overflow-scrolling: touch;
+}
+
+.player-name-options button {
+  width: 100%;
+  padding: 10px 11px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+}
+
+.player-name-options button:hover,
+.player-name-options button[aria-selected="true"] {
+  background: #f8eee7;
+  color: var(--red);
+}
+
+.player-name-options p {
+  margin: 0;
+  padding: 10px 11px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
 }
 
 .team-fields {

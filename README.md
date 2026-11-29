@@ -9,10 +9,13 @@
 ```bash
 npm install
 npm run d1:migrate:local
+npm run d1:seed:local
 npm run dev
 ```
 
-开发时，Vite 提供前端热更新，Pages Functions 由 Wrangler 本地运行；本地 D1 数据保存在 `.wrangler/state`。
+`d1:seed:local` 会在本地 D1 中加入可重复应用的示例牌友和对局，供排行榜、搭档战绩和队员输入建议预览；不会写入远端数据库。本地 D1 数据保存在 `.wrangler/state`，删除示例对局后不会自动重新生成，可再次运行 seed 命令恢复。
+
+开发时，Vite 提供前端热更新，Pages Functions 由 Wrangler 本地运行。
 
 ## Cloudflare Pages 部署
 

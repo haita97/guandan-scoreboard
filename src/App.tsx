@@ -90,6 +90,106 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : '发生未知错误，请稍后重试。'
 }
 
+function PlayerNamePicker({
+  id,
+  label,
+  placeholder,
+  value,
+  options,
+  onChange,
+}: {
+  id: string
+  label: string
+  placeholder: string
+  value: string
+  options: string[]
+  onChange: (value: string) => void
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const pickerRef = useRef<HTMLDivElement>(null)
+  const optionsId = `${id}-options`
+  const query = value.trim().toLocaleLowerCase()
+  const filteredOptions = options.filter((option) =>
+    option.toLocaleLowerCase().includes(query),
+  )
+
+  useEffect(() => {
+    if (!isOpen) return
+
+    function closeOnOutsidePointer(event: PointerEvent) {
+      if (
+        event.target instanceof Node &&
+        !pickerRef.current?.contains(event.target)
+      ) {
+        setIsOpen(false)
+      }
+    }
+
+    document.addEventListener('pointerdown', closeOnOutsidePointer)
+    return () => document.removeEventListener('pointerdown', closeOnOutsidePointer)
+  }, [isOpen])
+
+  return (
+    <div className="player-name-picker" ref={pickerRef}>
+      <label className="visually-hidden" htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        autoComplete="off"
+        maxLength={32}
+        placeholder={placeholder}
+        required
+        value={value}
+        aria-controls={optionsId}
+        aria-expanded={isOpen}
+        aria-autocomplete="list"
+        onFocus={() => setIsOpen(true)}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') setIsOpen(false)
+        }}
+        onChange={(event) => {
+          onChange(event.target.value)
+          setIsOpen(true)
+        }}
+      />
+      <button
+        className="player-name-picker-toggle"
+        type="button"
+        aria-label={`显示${label}候选`}
+        aria-controls={optionsId}
+        aria-expanded={isOpen}
+        disabled={options.length === 0}
+        onClick={() => setIsOpen((open) => !open)}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="m3.5 6 4.5 4 4.5-4" />
+        </svg>
+      </button>
+      {isOpen && (
+        <div className="player-name-options" id={optionsId} role="listbox" aria-label={`${label}候选`}>
+          {filteredOptions.length === 0 ? (
+            <p role="status">没有匹配的牌友，可直接输入新名字。</p>
+          ) : (
+            filteredOptions.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="option"
+                aria-selected={value === option}
+                onClick={() => {
+                  onChange(option)
+                  setIsOpen(false)
+                }}
+              >
+                {option}
+              </button>
+            ))
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
 async function fetchScoreboard(): Promise<ScoreboardData> {
   const response = await fetch('/api/data')
   if (!response.ok) {
@@ -552,6 +652,7 @@ function App() {
   }
 
   const players = data?.leaderboard ?? []
+  const knownPlayerNames = players.map((player) => player.name)
   const matches = data?.matches ?? []
   const stats = data?.stats
   const rankedPlayers = [...players].sort((left, right) =>
@@ -832,56 +933,44 @@ function App() {
               />
             </label>
 
-            <datalist id="known-players">
-              {players.map((player) => <option key={player.name} value={player.name} />)}
-            </datalist>
-
             <div className="team-fields">
               <fieldset className="team-fieldset red-team">
                 <legend><span className="team-dot red-dot" /> 红队成员</legend>
-                <label className="visually-hidden" htmlFor="red-player-one">红队第一位成员</label>
-                <input
+                <PlayerNamePicker
                   id="red-player-one"
-                  list="known-players"
-                  maxLength={32}
+                  label="红队第一位成员"
                   placeholder="第一位成员"
-                  required
                   value={form.teamAPlayerOne}
-                  onChange={(event) => updateForm('teamAPlayerOne', event.target.value)}
+                  options={knownPlayerNames}
+                  onChange={(value) => updateForm('teamAPlayerOne', value)}
                 />
-                <label className="visually-hidden" htmlFor="red-player-two">红队第二位成员</label>
-                <input
+                <PlayerNamePicker
                   id="red-player-two"
-                  list="known-players"
-                  maxLength={32}
+                  label="红队第二位成员"
                   placeholder="第二位成员"
-                  required
                   value={form.teamAPlayerTwo}
-                  onChange={(event) => updateForm('teamAPlayerTwo', event.target.value)}
+                  options={knownPlayerNames}
+                  onChange={(value) => updateForm('teamAPlayerTwo', value)}
                 />
               </fieldset>
 
               <fieldset className="team-fieldset blue-team">
                 <legend><span className="team-dot blue-dot" /> 蓝队成员</legend>
-                <label className="visually-hidden" htmlFor="blue-player-one">蓝队第一位成员</label>
-                <input
+                <PlayerNamePicker
                   id="blue-player-one"
-                  list="known-players"
-                  maxLength={32}
+                  label="蓝队第一位成员"
                   placeholder="第一位成员"
-                  required
                   value={form.teamBPlayerOne}
-                  onChange={(event) => updateForm('teamBPlayerOne', event.target.value)}
+                  options={knownPlayerNames}
+                  onChange={(value) => updateForm('teamBPlayerOne', value)}
                 />
-                <label className="visually-hidden" htmlFor="blue-player-two">蓝队第二位成员</label>
-                <input
+                <PlayerNamePicker
                   id="blue-player-two"
-                  list="known-players"
-                  maxLength={32}
+                  label="蓝队第二位成员"
                   placeholder="第二位成员"
-                  required
                   value={form.teamBPlayerTwo}
-                  onChange={(event) => updateForm('teamBPlayerTwo', event.target.value)}
+                  options={knownPlayerNames}
+                  onChange={(value) => updateForm('teamBPlayerTwo', value)}
                 />
               </fieldset>
             </div>
