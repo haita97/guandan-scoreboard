@@ -1,0 +1,50 @@
+:root {
+  font-family: Inter, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  color: #332c25;
+  background: #f8f6f1;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --paper: #fffefa;
+  --ink: #332c25;
+  --muted: #8d8579;
+  --line: #ebe6dc;
+  --red: #943332;
+  --serif: "Noto Serif SC", "Songti SC", Georgia, serif;
+  --sans: Inter, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+
+  font-optical-sizing: auto;
+  font-weight: 400;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button,
+a {
+  font: inherit;
+}
+
+::selection {
+  background: #e9c7b9;
+  color: #622321;
+}
+
+:focus-visible {
+  outline: 2px solid #b75a4c;
+  outline-offset: 3px;
+}

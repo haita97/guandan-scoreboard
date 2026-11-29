@@ -1,0 +1,758 @@
+import { useCallback, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { AVATARS } from './shared/avatars'
+import type { AvatarId } from './shared/avatars'
+import './App.css'
+
+interface LeaderboardEntry {
+  playerKey: string
+  name: string
+  avatarId: AvatarId
+  avatarUrl: string | null
+  games: number
+  wins: number
+  draws: number
+  losses: number
+  totalPoints: number
+  winRate: number
+  bestPartner: PartnerInsight | null
+  worstPartner: PartnerInsight | null
+}
+
+interface PartnerInsight {
+  name: string
+  games: number
+  winRate: number
+}
+
+interface MatchRecord {
+  id: string
+  playedAt: string
+  teamA: string[]
+  teamB: string[]
+  teamAScore: number
+  teamBScore: number
+}
+
+interface ScoreboardData {
+  leaderboard: LeaderboardEntry[]
+  matches: MatchRecord[]
+  stats: {
+    games: number
+    players: number
+    monthGames: number
+  }
+}
+
+interface MatchForm {
+  playedAt: string
+  teamAPlayerOne: string
+  teamAPlayerTwo: string
+  teamBPlayerOne: string
+  teamBPlayerTwo: string
+  losingTeam: '' | 'A' | 'B'
+  isShutout: boolean
+}
+
+function today(): string {
+  const date = new Date()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+function emptyForm(): MatchForm {
+  return {
+    playedAt: today(),
+    teamAPlayerOne: '',
+    teamAPlayerTwo: '',
+    teamBPlayerOne: '',
+    teamBPlayerTwo: '',
+    losingTeam: '',
+    isShutout: false,
+  }
+}
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : '发生未知错误，请稍后重试。'
+}
+
+async function fetchScoreboard(): Promise<ScoreboardData> {
+  const response = await fetch('/api/data')
+  if (!response.ok) {
+    throw new Error('暂时无法读取记分数据，请稍后重试。')
+  }
+  return (await response.json()) as ScoreboardData
+}
+
+function MatchResult({ match }: { match: MatchRecord }) {
+  const result =
+    match.teamAScore === match.teamBScore
+      ? '平局'
+      : match.teamAScore > match.teamBScore
+        ? '红队胜'
+        : '蓝队胜'
+
+  return (
+    <article className="match-card">
+      <div className="match-card-date">{match.playedAt}</div>
+      <div className="match-card-teams">
+        <div className="match-team">
+          <span className="team-dot red-dot" />
+          <span className="team-name">红队</span>
+          <span className="team-members">{match.teamA.join('、')}</span>
+          <strong>{match.teamAScore} 分</strong>
+        </div>
+        <div className="match-team">
+          <span className="team-dot blue-dot" />
+          <span className="team-name">蓝队</span>
+          <span className="team-members">{match.teamB.join('、')}</span>
+          <strong>{match.teamBScore} 分</strong>
+        </div>
+      </div>
+      <span className={`match-result ${result === '平局' ? 'draw-result' : ''}`}>
+        {result}
+      </span>
+    </article>
+  )
+}
+
+function PlayerCard({
+  player,
+  editing,
+  saving,
+  message,
+  onEdit,
+  onAvatarSelect,
+  onAvatarUpload,
+}: {
+  player: LeaderboardEntry
+  editing: boolean
+  saving: boolean
+  message: string
+  onEdit: () => void
+  onAvatarSelect: (avatarId: AvatarId) => void
+  onAvatarUpload: (file: File) => void
+}) {
+  const avatar = AVATARS.find((item) => item.id === player.avatarId) ?? AVATARS[0]
+
+  return (
+    <article className="player-card">
+      <div className="player-card-top">
+        <span className="player-avatar" aria-hidden="true">
+          {player.avatarUrl
+            ? <img src={player.avatarUrl} alt={`${player.name}的照片头像`} />
+            : avatar.emoji}
+        </span>
+        <div className="player-card-identity">
+          <strong>{player.name}</strong>
+          <span>
+            {player.games} 场 · 累计 {player.totalPoints} 分 · 胜率 {player.winRate.toFixed(1)}%
+          </span>
+        </div>
+        <button
+          className="avatar-edit-button"
+          type="button"
+          aria-expanded={editing}
+          onClick={onEdit}
+        >
+          {editing ? '收起' : '换头像'}
+        </button>
+      </div>
+
+      <div className="partner-insights">
+        <div>
+          <span className="insight-label">最佳搭档</span>
+          <strong>{player.bestPartner?.name ?? '数据积累中'}</strong>
+          {player.bestPartner && (
+            <small>{player.bestPartner.winRate.toFixed(0)}% · 搭档 {player.bestPartner.games} 局</small>
+          )}
+        </div>
+        <div>
+          <span className="insight-label">最损队友</span>
+          <strong>{player.worstPartner?.name ?? '数据积累中'}</strong>
+          {player.worstPartner && (
+            <small>{player.worstPartner.winRate.toFixed(0)}% · 搭档 {player.worstPartner.games} 局</small>
+          )}
+        </div>
+      </div>
+
+      {editing && (
+        <div className="avatar-picker" aria-label={`${player.name}可选头像`}>
+          {AVATARS.map((option) => (
+            <button
+              key={option.id}
+              className={`avatar-option ${option.id === player.avatarId ? 'selected' : ''}`}
+              type="button"
+              aria-label={`将${player.name}头像设为${option.label}`}
+              title={option.label}
+              disabled={saving}
+              onClick={() => onAvatarSelect(option.id)}
+            >
+              {option.emoji}
+            </button>
+          ))}
+          <label className={`avatar-upload ${saving ? 'disabled' : ''}`}>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={saving}
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) onAvatarUpload(file)
+              }}
+            />
+            <span aria-hidden="true">📷</span>
+            <small>上传照片</small>
+          </label>
+        </div>
+      )}
+      {message && <p className="avatar-message" role="status">{message}</p>}
+    </article>
+  )
+}
+
+function App() {
+  const [data, setData] = useState<ScoreboardData | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [successMessage, setSuccessMessage] = useState('')
+  const [editingPlayerKey, setEditingPlayerKey] = useState('')
+  const [savingAvatarKey, setSavingAvatarKey] = useState('')
+  const [avatarMessage, setAvatarMessage] = useState('')
+  const [form, setForm] = useState<MatchForm>(emptyForm)
+
+  const loadData = useCallback(async () => {
+    try {
+      setData(await fetchScoreboard())
+    } catch (error) {
+      setLoadError(errorMessage(error))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    void fetchScoreboard()
+      .then((result) => {
+        if (active) {
+          setData(result)
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setLoadError(errorMessage(error))
+        }
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  function updateForm<K extends keyof MatchForm>(key: K, value: MatchForm[K]) {
+    setForm((current) => ({ ...current, [key]: value }))
+    setFormError('')
+    setSuccessMessage('')
+  }
+
+  async function submitMatch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (form.losingTeam === '') {
+      setFormError('请选择本局输队。')
+      return
+    }
+    setSaving(true)
+    setFormError('')
+    setSuccessMessage('')
+
+    try {
+      const response = await fetch('/api/matches', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          playedAt: form.playedAt,
+          teamA: [form.teamAPlayerOne, form.teamAPlayerTwo],
+          teamB: [form.teamBPlayerOne, form.teamBPlayerTwo],
+          losingTeam: form.losingTeam,
+          isShutout: form.isShutout,
+        }),
+      })
+
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string }
+        throw new Error(result.error ?? '对局保存失败，请稍后重试。')
+      }
+
+      setForm(emptyForm())
+      setSuccessMessage('这局已经记下，排行榜已更新。')
+      setLoadError('')
+      await loadData()
+    } catch (error) {
+      setFormError(errorMessage(error))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function updateAvatar(player: LeaderboardEntry, avatarId: AvatarId) {
+    setSavingAvatarKey(player.playerKey)
+    setAvatarMessage('')
+    try {
+      const response = await fetch('/api/players', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerKey: player.playerKey, avatarId, avatarUrl: null }),
+      })
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string }
+        throw new Error(result.error ?? '头像更新失败，请稍后重试。')
+      }
+
+      setAvatarMessage(`${player.name}的头像已更新。`)
+      await loadData()
+    } catch (error) {
+      setAvatarMessage(errorMessage(error))
+    } finally {
+      setSavingAvatarKey('')
+    }
+  }
+
+  async function resizeAvatar(file: File): Promise<string> {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      throw new Error('请选择 JPG、PNG 或 WebP 图片。')
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error('照片不能超过 5MB。')
+    }
+
+    const source = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image()
+      const objectUrl = URL.createObjectURL(file)
+      image.onload = () => {
+        URL.revokeObjectURL(objectUrl)
+        resolve(image)
+      }
+      image.onerror = () => {
+        URL.revokeObjectURL(objectUrl)
+        reject(new Error('无法读取这张照片，请换一张图片。'))
+      }
+      image.src = objectUrl
+    })
+
+    const scale = Math.min(1, 256 / Math.max(source.naturalWidth, source.naturalHeight))
+    const width = Math.max(1, Math.round(source.naturalWidth * scale))
+    const height = Math.max(1, Math.round(source.naturalHeight * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('当前浏览器无法处理照片。')
+    context.drawImage(source, 0, 0, width, height)
+    return canvas.toDataURL('image/jpeg', 0.82)
+  }
+
+  async function uploadAvatar(player: LeaderboardEntry, file: File) {
+    setSavingAvatarKey(player.playerKey)
+    setAvatarMessage('')
+    try {
+      const avatarUrl = await resizeAvatar(file)
+      const response = await fetch('/api/players', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerKey: player.playerKey, avatarUrl }),
+      })
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string }
+        throw new Error(result.error ?? '照片上传失败，请稍后重试。')
+      }
+
+      setAvatarMessage(`${player.name}的照片头像已更新。`)
+      await loadData()
+    } catch (error) {
+      setAvatarMessage(errorMessage(error))
+    } finally {
+      setSavingAvatarKey('')
+    }
+  }
+
+  const players = data?.leaderboard ?? []
+  const matches = data?.matches ?? []
+  const stats = data?.stats
+
+  return (
+    <div className="app-shell" id="home">
+      <header className="site-header">
+        <a className="brand" href="#home" aria-label="家里局首页">
+          <span className="brand-mark" aria-hidden="true">掼</span>
+          <span className="brand-copy">
+            <strong>家里局</strong>
+            <span>GUANDAN SCOREBOOK</span>
+          </span>
+        </a>
+        <nav className="main-nav" aria-label="主导航">
+          <a className="nav-link" href="#entry">记一局</a>
+          <a className="nav-link" href="#leaderboard">排行榜</a>
+          <a className="nav-link" href="#records">对局记录</a>
+        </nav>
+      </header>
+
+      <main>
+        <section className="welcome-panel" id="overview">
+          <div className="welcome-copy">
+            <span className="eyebrow"><span className="live-dot" /> 家庭共享记分本</span>
+            <h1>好牌友，<br />每一局都记得。</h1>
+            <p>记录每场对局的升级结果，<br className="desktop-break" />看看谁才是家里的常胜搭子。</p>
+            <a className="primary-link" href="#entry">
+              记录一局 <span aria-hidden="true">→</span>
+            </a>
+          </div>
+          <div className="welcome-art" aria-hidden="true">
+            <div className="card card-back"><span>♣</span></div>
+            <div className="card card-middle"><span>♥</span><small>A</small></div>
+            <div className="card card-front"><span>♠</span><small>7</small></div>
+            <div className="art-caption">好手气<br />常相聚</div>
+          </div>
+          <div className="panel-spark spark-one" aria-hidden="true">✦</div>
+          <div className="panel-spark spark-two" aria-hidden="true">✳</div>
+        </section>
+
+        <section className="stats-grid" aria-label="牌局统计">
+          <article className="stat-card">
+            <span className="stat-label">累计对局</span>
+            <div className="stat-value">{stats?.games ?? (loading ? '…' : '—')}<span>场</span></div>
+            <span className="stat-note">每一局，都是好回忆</span>
+          </article>
+          <article className="stat-card">
+            <span className="stat-label">记分成员</span>
+            <div className="stat-value">{stats?.players ?? (loading ? '…' : '—')}<span>位</span></div>
+            <span className="stat-note">家里的牌友都在这里</span>
+          </article>
+          <article className="stat-card">
+            <span className="stat-label">本月牌局</span>
+            <div className="stat-value">{stats?.monthGames ?? (loading ? '…' : '—')}<span>场</span></div>
+            <span className="stat-note">这个月的牌桌时光</span>
+          </article>
+        </section>
+
+        {loadError && (
+          <div className="load-error" role="alert">
+            <span>{loadError}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setLoading(true)
+                setLoadError('')
+                void loadData()
+              }}
+            >
+              重试
+            </button>
+          </div>
+        )}
+
+        <div className="content-grid">
+          <section className="content-card leaderboard-card" id="leaderboard">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">BEST OF THE TABLE</span>
+                <h2>家庭排行榜</h2>
+              </div>
+              <span className="period-pill">胜率榜</span>
+            </div>
+            <p className="section-description">按胜率排序；平局不计入胜率分母。</p>
+            {loading ? (
+              <div className="inline-state">正在读取共享记分数据…</div>
+            ) : loadError ? (
+              <div className="inline-state">排行榜暂不可用。</div>
+            ) : players.length === 0 ? (
+              <div className="empty-state">
+                <div className="empty-icon cards-icon" aria-hidden="true">
+                  <span>♠</span><span>♥</span>
+                </div>
+                <h3>牌桌还在等第一场</h3>
+                <p>记下几局后，家人的胜率和战绩会显示在这里。</p>
+                <a href="#entry">去记第一局 <span aria-hidden="true">→</span></a>
+              </div>
+            ) : (
+              <div className="table-scroll">
+                <table className="leaderboard-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">排名</th>
+                      <th scope="col">牌友</th>
+                      <th scope="col">胜率</th>
+                      <th scope="col">胜 / 平 / 负</th>
+                      <th scope="col">对局</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {players.map((player, index) => (
+                      <tr key={player.name}>
+                        <td><span className={`rank-badge rank-${index + 1}`}>{index + 1}</span></td>
+                        <td className="player-name">{player.name}</td>
+                        <td className="win-rate">{player.winRate.toFixed(1)}%</td>
+                        <td>{player.wins} / {player.draws} / {player.losses}</td>
+                        <td>{player.games}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="content-card records-card" id="records">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">AROUND THE TABLE</span>
+                <h2>最近对局</h2>
+              </div>
+              <span className="record-count">{stats?.games ?? (loading ? '…' : '—')} 场</span>
+            </div>
+            {loading ? (
+              <div className="inline-state">正在读取对局记录…</div>
+            ) : loadError ? (
+              <div className="inline-state">对局记录暂不可用。</div>
+            ) : matches.length === 0 ? (
+              <div className="record-empty">
+                <span className="record-empty-mark" aria-hidden="true">♧</span>
+                <div>
+                  <strong>还没有对局记录</strong>
+                  <p>下一场牌局，就从这里开始收藏。</p>
+                </div>
+              </div>
+            ) : (
+              <div className="match-list">
+                {matches.slice(0, 5).map((match) => (
+                  <MatchResult key={match.id} match={match} />
+                ))}
+              </div>
+            )}
+            <div className="records-footer">
+              <span>胜率 = 胜场 ÷（胜场 + 负场）</span>
+              <span aria-hidden="true">✦</span>
+            </div>
+          </section>
+        </div>
+
+        <section className="content-card profiles-section">
+          <div className="section-heading">
+            <div>
+              <span className="section-kicker">PLAYER PERSONALITIES</span>
+              <h2>牌友画像</h2>
+            </div>
+            <span className="record-count">表情头像 · 自选</span>
+          </div>
+          <p className="section-description">
+            同一组合至少 3 局、且有两组搭档可比较后，显示最佳搭档和“最损队友”。
+          </p>
+          {loading ? (
+            <div className="inline-state">正在整理牌友数据…</div>
+          ) : loadError ? (
+            <div className="inline-state">牌友数据暂不可用。</div>
+          ) : players.length === 0 ? (
+            <div className="profile-empty">记下第一场后，就可以为牌友挑选头像。</div>
+          ) : (
+            <div className="player-cards">
+              {players.map((player) => (
+                <PlayerCard
+                  key={player.playerKey}
+                  player={player}
+                  editing={editingPlayerKey === player.playerKey}
+                  saving={savingAvatarKey === player.playerKey}
+                  message={avatarMessage && savingAvatarKey === '' && editingPlayerKey === player.playerKey ? avatarMessage : ''}
+                  onEdit={() => {
+                    setEditingPlayerKey((current) =>
+                      current === player.playerKey ? '' : player.playerKey,
+                    )
+                    setAvatarMessage('')
+                  }}
+                  onAvatarSelect={(avatarId) => void updateAvatar(player, avatarId)}
+                  onAvatarUpload={(file) => void uploadAvatar(player, file)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="content-card entry-card" id="entry">
+          <div className="section-heading">
+            <div>
+              <span className="section-kicker">NEW GAME</span>
+              <h2>记下这一局</h2>
+            </div>
+            <span className="period-pill">四人对局</span>
+          </div>
+          <p className="entry-intro">点选赢家，输家自动显示；赢家默认记 1 分，光头时勾选后记 2 分。</p>
+
+          <form className="match-form" onSubmit={submitMatch}>
+            <label className="field-label date-field">
+              对局日期
+              <input
+                type="date"
+                required
+                value={form.playedAt}
+                onChange={(event) => updateForm('playedAt', event.target.value)}
+              />
+            </label>
+
+            <datalist id="known-players">
+              {players.map((player) => <option key={player.name} value={player.name} />)}
+            </datalist>
+
+            <div className="team-fields">
+              <fieldset className="team-fieldset red-team">
+                <legend><span className="team-dot red-dot" /> 红队成员</legend>
+                <label className="visually-hidden" htmlFor="red-player-one">红队第一位成员</label>
+                <input
+                  id="red-player-one"
+                  list="known-players"
+                  maxLength={32}
+                  placeholder="第一位成员"
+                  required
+                  value={form.teamAPlayerOne}
+                  onChange={(event) => updateForm('teamAPlayerOne', event.target.value)}
+                />
+                <label className="visually-hidden" htmlFor="red-player-two">红队第二位成员</label>
+                <input
+                  id="red-player-two"
+                  list="known-players"
+                  maxLength={32}
+                  placeholder="第二位成员"
+                  required
+                  value={form.teamAPlayerTwo}
+                  onChange={(event) => updateForm('teamAPlayerTwo', event.target.value)}
+                />
+              </fieldset>
+
+              <fieldset className="team-fieldset blue-team">
+                <legend><span className="team-dot blue-dot" /> 蓝队成员</legend>
+                <label className="visually-hidden" htmlFor="blue-player-one">蓝队第一位成员</label>
+                <input
+                  id="blue-player-one"
+                  list="known-players"
+                  maxLength={32}
+                  placeholder="第一位成员"
+                  required
+                  value={form.teamBPlayerOne}
+                  onChange={(event) => updateForm('teamBPlayerOne', event.target.value)}
+                />
+                <label className="visually-hidden" htmlFor="blue-player-two">蓝队第二位成员</label>
+                <input
+                  id="blue-player-two"
+                  list="known-players"
+                  maxLength={32}
+                  placeholder="第二位成员"
+                  required
+                  value={form.teamBPlayerTwo}
+                  onChange={(event) => updateForm('teamBPlayerTwo', event.target.value)}
+                />
+              </fieldset>
+            </div>
+
+            <div className="result-entry">
+              <fieldset className="outcome-picker">
+                <legend>本局结果</legend>
+                <div className="outcome-columns">
+                  <div className="outcome-column">
+                    <span className="outcome-label">赢的队伍</span>
+                    <div className="outcome-options">
+                      <button
+                        className={`outcome-option red-outcome ${form.losingTeam === 'B' ? 'selected' : ''}`}
+                        type="button"
+                        aria-pressed={form.losingTeam === 'B'}
+                        onClick={() => updateForm('losingTeam', 'B')}
+                      >
+                        <span className="team-dot red-dot" aria-hidden="true" />
+                        红队赢
+                      </button>
+                      <button
+                        className={`outcome-option blue-outcome ${form.losingTeam === 'A' ? 'selected' : ''}`}
+                        type="button"
+                        aria-pressed={form.losingTeam === 'A'}
+                        onClick={() => updateForm('losingTeam', 'A')}
+                      >
+                        <span className="team-dot blue-dot" aria-hidden="true" />
+                        蓝队赢
+                      </button>
+                    </div>
+                  </div>
+                  <div className="outcome-column">
+                    <span className="outcome-label">输的队伍</span>
+                    <div className="loser-display" aria-live="polite">
+                      {form.losingTeam === 'A'
+                        ? '红队输'
+                        : form.losingTeam === 'B'
+                          ? '蓝队输'
+                          : '选择赢家后自动显示'}
+                    </div>
+                  </div>
+                </div>
+              </fieldset>
+              <label className="shutout-field">
+                <input
+                  type="checkbox"
+                  checked={form.isShutout}
+                  onChange={(event) => updateForm('isShutout', event.target.checked)}
+                />
+                <span>光头（赢家记 2 分）</span>
+              </label>
+            </div>
+
+            {formError && <p className="form-message error-message" role="alert">{formError}</p>}
+            {successMessage && <p className="form-message success-message" role="status">{successMessage}</p>}
+            <div className="form-footer">
+              <span>公开记分板：所有访问者都能查看、记分和更改头像。</span>
+              <button className="submit-button" type="submit" disabled={saving}>
+                {saving ? '保存中…' : '保存本局'}
+                {!saving && <span aria-hidden="true">→</span>}
+              </button>
+            </div>
+          </form>
+        </section>
+      </main>
+
+      <section className="content-card rules-section" aria-labelledby="rules-title">
+        <div className="section-heading">
+          <div>
+            <span className="section-kicker">HOUSE RULES</span>
+            <h2 id="rules-title">牌桌规则</h2>
+          </div>
+          <span className="record-count">当前 2 条</span>
+        </div>
+        <article className="house-rule">
+          <span className="house-rule-mark" aria-hidden="true">✦</span>
+          <div>
+            <strong>光头算两分</strong>
+            <p>一队一轮未进级、级牌一直是 2 时，赢家记 2 分。</p>
+          </div>
+        </article>
+        <article className="house-rule">
+          <span className="house-rule-mark" aria-hidden="true">✦</span>
+          <div>
+            <strong>A3 没打出算输</strong>
+            <p>本局 A3 没打出时，按输局计算。</p>
+          </div>
+        </article>
+        <p className="rules-note">其他规则确定后再补充。</p>
+      </section>
+
+      <footer className="site-footer">
+        <span>家里局 <span className="footer-dot">·</span> 把欢乐留在牌桌上</span>
+        <span>公开访问 <span className="footer-dot">·</span> 请勿填写隐私信息</span>
+      </footer>
+    </div>
+  )
+}
+
+export default App

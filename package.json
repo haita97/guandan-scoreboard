@@ -1,0 +1,32 @@
+{
+  "name": "guandan-scoreboard",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build && concurrently -k -n web,api \"vite\" \"wrangler pages dev dist --port 8788 --persist-to .wrangler/state\"",
+    "dev:pages": "wrangler pages dev dist --port 8788 --persist-to .wrangler/state",
+    "build": "tsc -b && tsc -p tsconfig.functions.json && vite build",
+    "lint": "oxlint src functions vite.config.ts",
+    "preview": "wrangler pages dev dist --port 8788",
+    "d1:create": "wrangler d1 create guandan-scoreboard",
+    "d1:migrate:local": "wrangler d1 migrations apply guandan-scoreboard --local",
+    "d1:migrate:remote": "wrangler d1 migrations apply guandan-scoreboard --remote"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "concurrently": "^10.0.7",
+    "oxlint": "^1.94.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "wrangler": "^4.169.0"
+  }
+}

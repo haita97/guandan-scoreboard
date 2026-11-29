@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "guandan-scoreboard",
+  "compatibility_date": "2026-11-29",
+  "pages_build_output_dir": "./dist",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "guandan-scoreboard",
+      "database_id": "c43db562-1cf2-426e-ba88-f728e7ac9267",
+      "migrations_dir": "migrations"
+    }
+  ]
+}
