@@ -15,7 +15,9 @@ interface LeaderboardEntry {
   losses: number
   totalPoints: number
   shutoutWins: number
+  shutoutLosses: number
   comebackWins: number
+  comebackLosses: number
   winRate: number
   bestPartner: PartnerInsight | null
   worstPartner: PartnerInsight | null
@@ -253,7 +255,11 @@ function PlayerCard({
   )
 }
 
-type SpecialWinCount = 'shutoutWins' | 'comebackWins'
+type SpecialWinCount =
+  | 'shutoutWins'
+  | 'shutoutLosses'
+  | 'comebackWins'
+  | 'comebackLosses'
 
 function SpecialLeaderboard({
   title,
@@ -728,7 +734,7 @@ function App() {
             <span className="record-count">表情头像 · 自选</span>
           </div>
           <p className="section-description">
-            光头榜和绝地反击榜按获胜队员被记录的次数排名，展示前两名；最佳搭档和“最损队友”需满足最低对局数后显示。
+            光头榜与被剃光头榜、绝地反击榜与被绝地反击榜分别统计获胜方和落败方队员，展示各榜前两名；最佳搭档和“最损队友”需满足最低对局数后显示。
           </p>
           {loading ? (
             <div className="inline-state">正在整理牌友数据…</div>
@@ -740,13 +746,23 @@ function App() {
             <>
               <div className="special-rankings">
                 <SpecialLeaderboard
-                  title="光头榜"
+                  title="剃光头榜"
                   countKey="shutoutWins"
+                  players={players}
+                />
+                <SpecialLeaderboard
+                  title="被剃光头榜"
+                  countKey="shutoutLosses"
                   players={players}
                 />
                 <SpecialLeaderboard
                   title="绝地反击榜"
                   countKey="comebackWins"
+                  players={players}
+                />
+                <SpecialLeaderboard
+                  title="被绝地反击榜"
+                  countKey="comebackLosses"
                   players={players}
                 />
               </div>

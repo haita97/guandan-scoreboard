@@ -13,7 +13,9 @@ export interface LeaderboardRow {
   losses: number
   total_points: number
   shutout_wins: number
+  shutout_losses: number
   comeback_wins: number
+  comeback_losses: number
 }
 
 export interface PartnershipRow {

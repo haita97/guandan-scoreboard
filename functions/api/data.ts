@@ -53,12 +53,26 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
               THEN 1 ELSE 0
             END) AS shutout_wins,
             SUM(CASE
+              WHEN m.is_shutout = 1 AND (
+                (mp.team = 'A' AND m.team_a_levels < m.team_b_levels)
+                OR (mp.team = 'B' AND m.team_b_levels < m.team_a_levels)
+              )
+              THEN 1 ELSE 0
+            END) AS shutout_losses,
+            SUM(CASE
               WHEN m.is_comeback = 1 AND (
                 (mp.team = 'A' AND m.team_a_levels > m.team_b_levels)
                 OR (mp.team = 'B' AND m.team_b_levels > m.team_a_levels)
               )
               THEN 1 ELSE 0
-            END) AS comeback_wins
+            END) AS comeback_wins,
+            SUM(CASE
+              WHEN m.is_comeback = 1 AND (
+                (mp.team = 'A' AND m.team_a_levels < m.team_b_levels)
+                OR (mp.team = 'B' AND m.team_b_levels < m.team_a_levels)
+              )
+              THEN 1 ELSE 0
+            END) AS comeback_losses
           FROM match_players mp
           JOIN players p ON p.player_key = mp.player_key
           JOIN matches m ON m.id = mp.match_id
@@ -171,7 +185,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
           losses: row.losses,
           totalPoints: row.total_points,
           shutoutWins: row.shutout_wins,
+          shutoutLosses: row.shutout_losses,
           comebackWins: row.comeback_wins,
+          comebackLosses: row.comeback_losses,
           winRate: decisiveGames > 0 ? (row.wins / decisiveGames) * 100 : 0,
           bestPartner: eligiblePartners.length > 1 ? eligiblePartners[0] : null,
           worstPartner:
