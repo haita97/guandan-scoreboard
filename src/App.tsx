@@ -920,7 +920,7 @@ function App() {
             </div>
             <span className="period-pill">四人对局</span>
           </div>
-          <p className="entry-intro">点选赢家，输家自动显示。普通胜局赢家记 +1 分，光头或绝地反击赢家记 +2 分；输局记 -1 分，两项特殊规则不能同时选择。</p>
+          <p className="entry-intro">点选赢家，输家自动显示。普通胜局赢家记 +1 分，普通输局记 -1 分；光头或绝地反击时，赢家记 +2 分、输家记 -2 分。两项特殊规则不能同时选择。</p>
 
           <form className="match-form" onSubmit={submitMatch}>
             <label className="field-label date-field">
@@ -1058,15 +1058,15 @@ function App() {
         <article className="house-rule">
           <span className="house-rule-mark" aria-hidden="true">✦</span>
           <div>
-            <strong>输局扣 1 分</strong>
-            <p>每场落败队记 -1 分；普通胜局赢家记 +1 分，符合光头或绝地反击规则时赢家记 +2 分。</p>
+            <strong>输局扣分</strong>
+            <p>普通输局记 -1 分；被剃光头或被绝地反击时输队记 -2 分。普通胜局赢家记 +1 分，特殊胜局赢家记 +2 分。</p>
           </div>
         </article>
         <article className="house-rule">
           <span className="house-rule-mark" aria-hidden="true">✦</span>
           <div>
             <strong>光头计 2 分</strong>
-            <p>本局中，一方未取得胜利且级牌仍为 2 级时，另一方获胜计 2 分。</p>
+            <p>本局中，一方未取得胜利且级牌仍为 2 级时，获胜队记 +2 分，被剃光头的输队记 -2 分。</p>
           </div>
         </article>
         <article className="house-rule">
@@ -1080,7 +1080,7 @@ function App() {
           <span className="house-rule-mark" aria-hidden="true">✦</span>
           <div>
             <strong>绝地反击计 2 分</strong>
-            <p>一方先升至 A 级后，另一方自 2 级起打并最终获胜时，获胜方计 2 分。</p>
+            <p>一方先升至 A 级后，另一方自 2 级起打并最终获胜时，获胜方记 +2 分，被绝地反击的输队记 -2 分。</p>
           </div>
         </article>
         <p className="rules-note">其他规则确定后再补充。</p>

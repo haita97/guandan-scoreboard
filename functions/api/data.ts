@@ -47,6 +47,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
               WHEN mp.team = 'B' AND m.team_b_levels > m.team_a_levels
                 THEN m.team_b_levels
               WHEN m.team_a_levels = m.team_b_levels THEN 0
+              WHEN m.is_shutout = 1 OR m.is_comeback = 1 THEN -2
               ELSE -1
             END) AS total_points,
             SUM(CASE
@@ -106,6 +107,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
               WHEN mp1.team = 'B' AND m.team_b_levels > m.team_a_levels
                 THEN m.team_b_levels
               WHEN m.team_a_levels = m.team_b_levels THEN 0
+              WHEN m.is_shutout = 1 OR m.is_comeback = 1 THEN -2
               ELSE -1
             END) AS total_points
           FROM match_players mp1
@@ -250,13 +252,13 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
           match.team_a_levels > match.team_b_levels
             ? match.team_a_levels
             : match.team_a_levels < match.team_b_levels
-              ? -1
+              ? match.is_shutout === 1 || match.is_comeback === 1 ? -2 : -1
               : 0,
         teamBScore:
           match.team_b_levels > match.team_a_levels
             ? match.team_b_levels
             : match.team_b_levels < match.team_a_levels
-              ? -1
+              ? match.is_shutout === 1 || match.is_comeback === 1 ? -2 : -1
               : 0,
         isShutout: match.is_shutout === 1,
         isComeback: match.is_comeback === 1,
