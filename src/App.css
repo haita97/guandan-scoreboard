@@ -1237,7 +1237,12 @@
 }
 
 .avatar-preview-dialog {
-  position: relative;
+  position: fixed;
+  inset: 0;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  overflow: auto;
   width: min(360px, calc(100% - 32px));
   display: grid;
   justify-items: center;
