@@ -12,6 +12,8 @@ export interface LeaderboardRow {
   draws: number
   losses: number
   total_points: number
+  shutout_wins: number
+  comeback_wins: number
 }
 
 export interface PartnershipRow {
@@ -30,6 +32,8 @@ export interface MatchRow {
   played_at: string
   team_a_levels: number
   team_b_levels: number
+  is_shutout: number
+  is_comeback: number
   created_at: string
 }
 

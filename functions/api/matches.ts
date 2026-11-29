@@ -48,15 +48,24 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       ...input.teamA.map((name) => ({ name, team: 'A' as const })),
       ...input.teamB.map((name) => ({ name, team: 'B' as const })),
     ]
-    const winningScore = input.isShutout ? 2 : 1
+    const winningScore = input.isShutout || input.isComeback ? 2 : 1
     const teamAScore = input.losingTeam === 'A' ? 0 : winningScore
     const teamBScore = input.losingTeam === 'B' ? 0 : winningScore
 
     const statements: D1PreparedStatement[] = [
       env.DB.prepare(`
-        INSERT INTO matches (id, played_at, team_a_levels, team_b_levels)
-        VALUES (?, ?, ?, ?)
-      `).bind(matchId, input.playedAt, teamAScore, teamBScore),
+        INSERT INTO matches (
+          id, played_at, team_a_levels, team_b_levels, is_shutout, is_comeback
+        )
+        VALUES (?, ?, ?, ?, ?, ?)
+      `).bind(
+        matchId,
+        input.playedAt,
+        teamAScore,
+        teamBScore,
+        input.isShutout ? 1 : 0,
+        input.isComeback ? 1 : 0,
+      ),
       ...participants.map(({ name }) => {
         const playerKey = name.toLowerCase()
         const avatarIndex =

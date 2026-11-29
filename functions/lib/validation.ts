@@ -4,6 +4,7 @@ export interface NewMatchInput {
   teamB: string[]
   losingTeam: 'A' | 'B'
   isShutout: boolean
+  isComeback: boolean
 }
 
 type ValidationResult =
@@ -86,8 +87,8 @@ export function validateNewMatch(value: unknown): ValidationResult {
     return { error: '请选择本局输队。' }
   }
 
-  if (typeof value.isShutout !== 'boolean') {
-    return { error: '光头选项无效。' }
+  if (typeof value.isShutout !== 'boolean' || typeof value.isComeback !== 'boolean') {
+    return { error: '特殊计分选项无效。' }
   }
 
   return {
@@ -97,6 +98,7 @@ export function validateNewMatch(value: unknown): ValidationResult {
       teamB,
       losingTeam: value.losingTeam,
       isShutout: value.isShutout,
+      isComeback: value.isComeback,
     },
   }
 }

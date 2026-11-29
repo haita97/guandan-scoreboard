@@ -44,7 +44,21 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
             SUM(CASE
               WHEN mp.team = 'A' THEN m.team_a_levels
               ELSE m.team_b_levels
-            END) AS total_points
+            END) AS total_points,
+            SUM(CASE
+              WHEN m.is_shutout = 1 AND (
+                (mp.team = 'A' AND m.team_a_levels > m.team_b_levels)
+                OR (mp.team = 'B' AND m.team_b_levels > m.team_a_levels)
+              )
+              THEN 1 ELSE 0
+            END) AS shutout_wins,
+            SUM(CASE
+              WHEN m.is_comeback = 1 AND (
+                (mp.team = 'A' AND m.team_a_levels > m.team_b_levels)
+                OR (mp.team = 'B' AND m.team_b_levels > m.team_a_levels)
+              )
+              THEN 1 ELSE 0
+            END) AS comeback_wins
           FROM match_players mp
           JOIN players p ON p.player_key = mp.player_key
           JOIN matches m ON m.id = mp.match_id
@@ -79,7 +93,9 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
           GROUP BY p1.player_key, p2.player_key
         `).all<PartnershipRow>(),
         env.DB.prepare(`
-          SELECT id, played_at, team_a_levels, team_b_levels, created_at
+          SELECT
+            id, played_at, team_a_levels, team_b_levels,
+            is_shutout, is_comeback, created_at
           FROM matches
           ORDER BY played_at DESC, created_at DESC
           LIMIT 50
@@ -154,6 +170,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
           draws: row.draws,
           losses: row.losses,
           totalPoints: row.total_points,
+          shutoutWins: row.shutout_wins,
+          comebackWins: row.comeback_wins,
           winRate: decisiveGames > 0 ? (row.wins / decisiveGames) * 100 : 0,
           bestPartner: eligiblePartners.length > 1 ? eligiblePartners[0] : null,
           worstPartner:
@@ -185,6 +203,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
         teamB: teams.B,
         teamAScore: match.team_a_levels,
         teamBScore: match.team_b_levels,
+        isShutout: match.is_shutout === 1,
+        isComeback: match.is_comeback === 1,
       }
     })
 

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { AVATARS } from './shared/avatars'
 import type { AvatarId } from './shared/avatars'
@@ -14,6 +14,8 @@ interface LeaderboardEntry {
   draws: number
   losses: number
   totalPoints: number
+  shutoutWins: number
+  comebackWins: number
   winRate: number
   bestPartner: PartnerInsight | null
   worstPartner: PartnerInsight | null
@@ -32,6 +34,8 @@ interface MatchRecord {
   teamB: string[]
   teamAScore: number
   teamBScore: number
+  isShutout: boolean
+  isComeback: boolean
 }
 
 interface ScoreboardData {
@@ -52,6 +56,7 @@ interface MatchForm {
   teamBPlayerTwo: string
   losingTeam: '' | 'A' | 'B'
   isShutout: boolean
+  isComeback: boolean
 }
 
 function today(): string {
@@ -70,6 +75,7 @@ function emptyForm(): MatchForm {
     teamBPlayerTwo: '',
     losingTeam: '',
     isShutout: false,
+    isComeback: false,
   }
 }
 
@@ -92,6 +98,10 @@ function MatchResult({ match }: { match: MatchRecord }) {
       : match.teamAScore > match.teamBScore
         ? '红队胜'
         : '蓝队胜'
+  const scoringReason = [
+    match.isShutout ? '光头' : '',
+    match.isComeback ? '绝地反击' : '',
+  ].filter(Boolean).join(' · ')
 
   return (
     <article className="match-card">
@@ -112,6 +122,7 @@ function MatchResult({ match }: { match: MatchRecord }) {
       </div>
       <span className={`match-result ${result === '平局' ? 'draw-result' : ''}`}>
         {result}
+        {scoringReason && <small className="match-rule-badge">{scoringReason}</small>}
       </span>
     </article>
   )
@@ -125,6 +136,7 @@ function PlayerCard({
   onEdit,
   onAvatarSelect,
   onAvatarUpload,
+  onAvatarPreview,
 }: {
   player: LeaderboardEntry
   editing: boolean
@@ -133,17 +145,23 @@ function PlayerCard({
   onEdit: () => void
   onAvatarSelect: (avatarId: AvatarId) => void
   onAvatarUpload: (file: File) => void
+  onAvatarPreview: (player: LeaderboardEntry) => void
 }) {
   const avatar = AVATARS.find((item) => item.id === player.avatarId) ?? AVATARS[0]
 
   return (
     <article className="player-card">
       <div className="player-card-top">
-        <span className="player-avatar" aria-hidden="true">
+        <button
+          className="player-avatar"
+          type="button"
+          aria-label={`放大查看${player.name}的头像`}
+          onClick={() => onAvatarPreview(player)}
+        >
           {player.avatarUrl
-            ? <img src={player.avatarUrl} alt={`${player.name}的照片头像`} />
-            : avatar.emoji}
-        </span>
+            ? <img src={player.avatarUrl} alt="" />
+            : <span aria-hidden="true">{avatar.emoji}</span>}
+        </button>
         <div className="player-card-identity">
           <strong>{player.name}</strong>
           <span>
@@ -213,6 +231,57 @@ function PlayerCard({
   )
 }
 
+type SpecialWinCount = 'shutoutWins' | 'comebackWins'
+
+function SpecialLeaderboard({
+  title,
+  countKey,
+  players,
+}: {
+  title: string
+  countKey: SpecialWinCount
+  players: LeaderboardEntry[]
+}) {
+  const sortedPlayers = [...players]
+    .filter((player) => player[countKey] > 0)
+    .sort(
+      (left, right) =>
+        right[countKey] - left[countKey] ||
+        left.name.localeCompare(right.name, 'zh-CN'),
+    )
+  const rankedPlayers: Array<{ player: LeaderboardEntry; rank: number }> = []
+  let previousCount = -1
+  let currentRank = 0
+
+  for (const [index, player] of sortedPlayers.entries()) {
+    if (player[countKey] !== previousCount) {
+      currentRank = index + 1
+      previousCount = player[countKey]
+    }
+    if (currentRank > 2) break
+    rankedPlayers.push({ player, rank: currentRank })
+  }
+
+  return (
+    <article className="special-ranking-card">
+      <h3>{title}</h3>
+      {rankedPlayers.length === 0 ? (
+        <p className="special-ranking-empty">暂无记录</p>
+      ) : (
+        <ol className="special-ranking-list">
+          {rankedPlayers.map(({ player, rank }) => (
+            <li key={player.playerKey}>
+              <span className="special-ranking-place">第 {rank} 名</span>
+              <strong>{player.name}</strong>
+              <span>{player[countKey]} 次</span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </article>
+  )
+}
+
 function App() {
   const [data, setData] = useState<ScoreboardData | null>(null)
   const [loading, setLoading] = useState(true)
@@ -223,7 +292,9 @@ function App() {
   const [editingPlayerKey, setEditingPlayerKey] = useState('')
   const [savingAvatarKey, setSavingAvatarKey] = useState('')
   const [avatarMessage, setAvatarMessage] = useState('')
+  const [previewPlayer, setPreviewPlayer] = useState<LeaderboardEntry | null>(null)
   const [form, setForm] = useState<MatchForm>(emptyForm)
+  const avatarPreviewDialog = useRef<HTMLDialogElement>(null)
 
   const loadData = useCallback(async () => {
     try {
@@ -259,6 +330,13 @@ function App() {
     }
   }, [])
 
+  useEffect(() => {
+    const dialog = avatarPreviewDialog.current
+    if (previewPlayer && dialog && !dialog.open) {
+      dialog.showModal()
+    }
+  }, [previewPlayer])
+
   function updateForm<K extends keyof MatchForm>(key: K, value: MatchForm[K]) {
     setForm((current) => ({ ...current, [key]: value }))
     setFormError('')
@@ -285,6 +363,7 @@ function App() {
           teamB: [form.teamBPlayerOne, form.teamBPlayerTwo],
           losingTeam: form.losingTeam,
           isShutout: form.isShutout,
+          isComeback: form.isComeback,
         }),
       })
 
@@ -554,34 +633,49 @@ function App() {
             <span className="record-count">表情头像 · 自选</span>
           </div>
           <p className="section-description">
-            同一组合至少 3 局、且有两组搭档可比较后，显示最佳搭档和“最损队友”。
+            光头榜和绝地反击榜按获胜队员被记录的次数排名，展示前两名；最佳搭档和“最损队友”需满足最低对局数后显示。
           </p>
           {loading ? (
             <div className="inline-state">正在整理牌友数据…</div>
           ) : loadError ? (
             <div className="inline-state">牌友数据暂不可用。</div>
           ) : players.length === 0 ? (
-            <div className="profile-empty">记下第一场后，就可以为牌友挑选头像。</div>
+            <div className="profile-empty">记下对局后，这里会显示光头榜、绝地反击榜和牌友头像。</div>
           ) : (
-            <div className="player-cards">
-              {players.map((player) => (
-                <PlayerCard
-                  key={player.playerKey}
-                  player={player}
-                  editing={editingPlayerKey === player.playerKey}
-                  saving={savingAvatarKey === player.playerKey}
-                  message={avatarMessage && savingAvatarKey === '' && editingPlayerKey === player.playerKey ? avatarMessage : ''}
-                  onEdit={() => {
-                    setEditingPlayerKey((current) =>
-                      current === player.playerKey ? '' : player.playerKey,
-                    )
-                    setAvatarMessage('')
-                  }}
-                  onAvatarSelect={(avatarId) => void updateAvatar(player, avatarId)}
-                  onAvatarUpload={(file) => void uploadAvatar(player, file)}
+            <>
+              <div className="special-rankings">
+                <SpecialLeaderboard
+                  title="光头榜"
+                  countKey="shutoutWins"
+                  players={players}
                 />
-              ))}
-            </div>
+                <SpecialLeaderboard
+                  title="绝地反击榜"
+                  countKey="comebackWins"
+                  players={players}
+                />
+              </div>
+              <div className="player-cards">
+                {players.map((player) => (
+                  <PlayerCard
+                    key={player.playerKey}
+                    player={player}
+                    editing={editingPlayerKey === player.playerKey}
+                    saving={savingAvatarKey === player.playerKey}
+                    message={avatarMessage && savingAvatarKey === '' && editingPlayerKey === player.playerKey ? avatarMessage : ''}
+                    onEdit={() => {
+                      setEditingPlayerKey((current) =>
+                        current === player.playerKey ? '' : player.playerKey,
+                      )
+                      setAvatarMessage('')
+                    }}
+                    onAvatarSelect={(avatarId) => void updateAvatar(player, avatarId)}
+                    onAvatarUpload={(file) => void uploadAvatar(player, file)}
+                    onAvatarPreview={setPreviewPlayer}
+                  />
+                ))}
+              </div>
+            </>
           )}
         </section>
 
@@ -593,7 +687,7 @@ function App() {
             </div>
             <span className="period-pill">四人对局</span>
           </div>
-          <p className="entry-intro">点选赢家，输家自动显示；赢家默认记 1 分，光头时勾选后记 2 分。</p>
+          <p className="entry-intro">点选赢家，输家自动显示。普通胜局记 1 分；符合光头或绝地反击规则时记 2 分，两种情况不重复累计。</p>
 
           <form className="match-form" onSubmit={submitMatch}>
             <label className="field-label date-field">
@@ -699,14 +793,24 @@ function App() {
                   </div>
                 </div>
               </fieldset>
-              <label className="shutout-field">
-                <input
-                  type="checkbox"
-                  checked={form.isShutout}
-                  onChange={(event) => updateForm('isShutout', event.target.checked)}
-                />
-                <span>光头（赢家记 2 分）</span>
-              </label>
+              <div className="scoring-bonus-options" aria-label="特殊计分规则">
+                <label className="shutout-field">
+                  <input
+                    type="checkbox"
+                    checked={form.isShutout}
+                    onChange={(event) => updateForm('isShutout', event.target.checked)}
+                  />
+                  <span>光头（赢家记 2 分）</span>
+                </label>
+                <label className="shutout-field">
+                  <input
+                    type="checkbox"
+                    checked={form.isComeback}
+                    onChange={(event) => updateForm('isComeback', event.target.checked)}
+                  />
+                  <span>绝地反击（赢家记 2 分）</span>
+                </label>
+              </div>
             </div>
 
             {formError && <p className="form-message error-message" role="alert">{formError}</p>}
@@ -726,22 +830,29 @@ function App() {
         <div className="section-heading">
           <div>
             <span className="section-kicker">HOUSE RULES</span>
-            <h2 id="rules-title">牌桌规则</h2>
+            <h2 id="rules-title">计分与判负规则</h2>
           </div>
-          <span className="record-count">当前 2 条</span>
+          <span className="record-count">已确认 3 项</span>
         </div>
         <article className="house-rule">
           <span className="house-rule-mark" aria-hidden="true">✦</span>
           <div>
-            <strong>光头算两分</strong>
-            <p>一队一轮未进级、级牌一直是 2 时，赢家记 2 分。</p>
+            <strong>光头计 2 分</strong>
+            <p>本局中，一方未取得胜利且级牌仍为 2 级时，另一方获胜计 2 分。</p>
           </div>
         </article>
         <article className="house-rule">
           <span className="house-rule-mark" aria-hidden="true">✦</span>
           <div>
-            <strong>A3 没打出算输</strong>
-            <p>本局 A3 没打出时，按输局计算。</p>
+            <strong>A3 判负规则</strong>
+            <p>本局未能打出 A3 的一方，判定为本局负方。</p>
+          </div>
+        </article>
+        <article className="house-rule">
+          <span className="house-rule-mark" aria-hidden="true">✦</span>
+          <div>
+            <strong>绝地反击计 2 分</strong>
+            <p>一方先升至 A 级后，另一方自 2 级起打并最终获胜时，获胜方计 2 分。</p>
           </div>
         </article>
         <p className="rules-note">其他规则确定后再补充。</p>
@@ -751,6 +862,34 @@ function App() {
         <span>家里局 <span className="footer-dot">·</span> 把欢乐留在牌桌上</span>
         <span>公开访问 <span className="footer-dot">·</span> 请勿填写隐私信息</span>
       </footer>
+
+      {previewPlayer && (
+        <dialog
+          ref={avatarPreviewDialog}
+          className="avatar-preview-dialog"
+          aria-labelledby="avatar-preview-title"
+          onClose={() => setPreviewPlayer(null)}
+        >
+          <button
+            className="avatar-preview-close"
+            type="button"
+            aria-label="关闭头像预览"
+            onClick={() => avatarPreviewDialog.current?.close()}
+          >
+            ×
+          </button>
+          <div className="avatar-preview-image">
+            {previewPlayer.avatarUrl ? (
+              <img src={previewPlayer.avatarUrl} alt={`${previewPlayer.name}的头像`} />
+            ) : (
+              <span aria-hidden="true">
+                {AVATARS.find((item) => item.id === previewPlayer.avatarId)?.emoji ?? AVATARS[0].emoji}
+              </span>
+            )}
+          </div>
+          <strong id="avatar-preview-title">{previewPlayer.name}</strong>
+        </dialog>
+      )}
     </div>
   )
 }
