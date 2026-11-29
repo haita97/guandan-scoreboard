@@ -91,6 +91,10 @@ export function validateNewMatch(value: unknown): ValidationResult {
     return { error: '特殊计分选项无效。' }
   }
 
+  if (value.isShutout && value.isComeback) {
+    return { error: '光头与绝地反击不能同时选择。' }
+  }
+
   return {
     input: {
       playedAt: value.playedAt,

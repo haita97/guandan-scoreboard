@@ -555,10 +555,44 @@
   background: #fbf7f0;
 }
 
+.match-card-header,
+.match-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
 .match-card-date {
   margin-bottom: 8px;
   color: #9d9283;
   font-size: 9px;
+}
+
+.match-card-actions {
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.match-delete-button {
+  padding: 3px 7px;
+  border: 1px solid #e6d7ce;
+  border-radius: 5px;
+  background: #fffaf5;
+  color: #9a5948;
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.match-delete-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.match-delete-error {
+  margin: 10px 0 0;
+  color: #a7433d;
+  font-size: 10px;
 }
 
 .match-card-teams {
@@ -608,9 +642,6 @@
 }
 
 .match-result {
-  position: absolute;
-  top: 9px;
-  right: 10px;
   display: grid;
   justify-items: end;
   gap: 4px;

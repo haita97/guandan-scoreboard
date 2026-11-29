@@ -91,7 +91,15 @@ async function fetchScoreboard(): Promise<ScoreboardData> {
   return (await response.json()) as ScoreboardData
 }
 
-function MatchResult({ match }: { match: MatchRecord }) {
+function MatchResult({
+  match,
+  deleting,
+  onDelete,
+}: {
+  match: MatchRecord
+  deleting: boolean
+  onDelete: () => void
+}) {
   const result =
     match.teamAScore === match.teamBScore
       ? '平局'
@@ -105,7 +113,23 @@ function MatchResult({ match }: { match: MatchRecord }) {
 
   return (
     <article className="match-card">
-      <div className="match-card-date">{match.playedAt}</div>
+      <div className="match-card-header">
+        <div className="match-card-date">{match.playedAt}</div>
+        <div className="match-card-actions">
+          <span className={`match-result ${result === '平局' ? 'draw-result' : ''}`}>
+            {result}
+            {scoringReason && <small className="match-rule-badge">{scoringReason}</small>}
+          </span>
+          <button
+            className="match-delete-button"
+            type="button"
+            disabled={deleting}
+            onClick={onDelete}
+          >
+            {deleting ? '删除中…' : '删除'}
+          </button>
+        </div>
+      </div>
       <div className="match-card-teams">
         <div className="match-team">
           <span className="team-dot red-dot" />
@@ -120,10 +144,6 @@ function MatchResult({ match }: { match: MatchRecord }) {
           <strong>{match.teamBScore} 分</strong>
         </div>
       </div>
-      <span className={`match-result ${result === '平局' ? 'draw-result' : ''}`}>
-        {result}
-        {scoringReason && <small className="match-rule-badge">{scoringReason}</small>}
-      </span>
     </article>
   )
 }
@@ -289,6 +309,8 @@ function App() {
   const [saving, setSaving] = useState(false)
   const [formError, setFormError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
+  const [deletingMatchId, setDeletingMatchId] = useState('')
+  const [deleteMatchError, setDeleteMatchError] = useState('')
   const [editingPlayerKey, setEditingPlayerKey] = useState('')
   const [savingAvatarKey, setSavingAvatarKey] = useState('')
   const [avatarMessage, setAvatarMessage] = useState('')
@@ -343,6 +365,16 @@ function App() {
     setSuccessMessage('')
   }
 
+  function updateSpecialRule(rule: 'isShutout' | 'isComeback', checked: boolean) {
+    setForm((current) => ({
+      ...current,
+      isShutout: rule === 'isShutout' ? checked : checked ? false : current.isShutout,
+      isComeback: rule === 'isComeback' ? checked : checked ? false : current.isComeback,
+    }))
+    setFormError('')
+    setSuccessMessage('')
+  }
+
   async function submitMatch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (form.losingTeam === '') {
@@ -380,6 +412,31 @@ function App() {
       setFormError(errorMessage(error))
     } finally {
       setSaving(false)
+    }
+  }
+
+  async function deleteMatch(match: MatchRecord) {
+    const teams = `${match.teamA.join('、')} vs ${match.teamB.join('、')}`
+    if (!window.confirm(`确定删除 ${match.playedAt} 的对局（${teams}）吗？此操作无法撤销。`)) {
+      return
+    }
+
+    setDeletingMatchId(match.id)
+    setDeleteMatchError('')
+    try {
+      const response = await fetch(`/api/matches/${encodeURIComponent(match.id)}`, {
+        method: 'DELETE',
+      })
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string }
+        throw new Error(result.error ?? '对局删除失败，请稍后重试。')
+      }
+
+      await loadData()
+    } catch (error) {
+      setDeleteMatchError(errorMessage(error))
+    } finally {
+      setDeletingMatchId('')
     }
   }
 
@@ -613,10 +670,16 @@ function App() {
             ) : (
               <div className="match-list">
                 {matches.slice(0, 5).map((match) => (
-                  <MatchResult key={match.id} match={match} />
+                  <MatchResult
+                    key={match.id}
+                    match={match}
+                    deleting={deletingMatchId !== ''}
+                    onDelete={() => void deleteMatch(match)}
+                  />
                 ))}
               </div>
             )}
+            {deleteMatchError && <p className="match-delete-error" role="alert">{deleteMatchError}</p>}
             <div className="records-footer">
               <span>胜率 = 胜场 ÷（胜场 + 负场）</span>
               <span aria-hidden="true">✦</span>
@@ -687,7 +750,7 @@ function App() {
             </div>
             <span className="period-pill">四人对局</span>
           </div>
-          <p className="entry-intro">点选赢家，输家自动显示。普通胜局记 1 分；符合光头或绝地反击规则时记 2 分，两种情况不重复累计。</p>
+          <p className="entry-intro">点选赢家，输家自动显示。普通胜局记 1 分；符合光头或绝地反击规则时记 2 分，两项特殊规则不能同时选择。</p>
 
           <form className="match-form" onSubmit={submitMatch}>
             <label className="field-label date-field">
@@ -798,7 +861,7 @@ function App() {
                   <input
                     type="checkbox"
                     checked={form.isShutout}
-                    onChange={(event) => updateForm('isShutout', event.target.checked)}
+                    onChange={(event) => updateSpecialRule('isShutout', event.target.checked)}
                   />
                   <span>光头（赢家记 2 分）</span>
                 </label>
@@ -806,7 +869,7 @@ function App() {
                   <input
                     type="checkbox"
                     checked={form.isComeback}
-                    onChange={(event) => updateForm('isComeback', event.target.checked)}
+                    onChange={(event) => updateSpecialRule('isComeback', event.target.checked)}
                   />
                   <span>绝地反击（赢家记 2 分）</span>
                 </label>
