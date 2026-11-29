@@ -920,7 +920,7 @@ function App() {
             </div>
             <span className="period-pill">四人对局</span>
           </div>
-          <p className="entry-intro">点选赢家，输家自动显示。普通胜局记 1 分；符合光头或绝地反击规则时记 2 分，两项特殊规则不能同时选择。</p>
+          <p className="entry-intro">点选赢家，输家自动显示。普通胜局赢家记 +1 分，光头或绝地反击赢家记 +2 分；输局记 -1 分，两项特殊规则不能同时选择。</p>
 
           <form className="match-form" onSubmit={submitMatch}>
             <label className="field-label date-field">
@@ -1053,8 +1053,15 @@ function App() {
             <span className="section-kicker">HOUSE RULES</span>
             <h2 id="rules-title">计分与判负规则</h2>
           </div>
-          <span className="record-count">已确认 3 项</span>
+          <span className="record-count">已确认 4 项</span>
         </div>
+        <article className="house-rule">
+          <span className="house-rule-mark" aria-hidden="true">✦</span>
+          <div>
+            <strong>输局扣 1 分</strong>
+            <p>每场落败队记 -1 分；普通胜局赢家记 +1 分，符合光头或绝地反击规则时赢家记 +2 分。</p>
+          </div>
+        </article>
         <article className="house-rule">
           <span className="house-rule-mark" aria-hidden="true">✦</span>
           <div>

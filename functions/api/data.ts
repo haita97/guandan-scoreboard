@@ -42,8 +42,12 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
               THEN 1 ELSE 0
             END) AS losses,
             SUM(CASE
-              WHEN mp.team = 'A' THEN m.team_a_levels
-              ELSE m.team_b_levels
+              WHEN mp.team = 'A' AND m.team_a_levels > m.team_b_levels
+                THEN m.team_a_levels
+              WHEN mp.team = 'B' AND m.team_b_levels > m.team_a_levels
+                THEN m.team_b_levels
+              WHEN m.team_a_levels = m.team_b_levels THEN 0
+              ELSE -1
             END) AS total_points,
             SUM(CASE
               WHEN m.is_shutout = 1 AND (
@@ -97,8 +101,12 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
               THEN 1 ELSE 0
             END) AS losses,
             SUM(CASE
-              WHEN mp1.team = 'A' THEN m.team_a_levels
-              ELSE m.team_b_levels
+              WHEN mp1.team = 'A' AND m.team_a_levels > m.team_b_levels
+                THEN m.team_a_levels
+              WHEN mp1.team = 'B' AND m.team_b_levels > m.team_a_levels
+                THEN m.team_b_levels
+              WHEN m.team_a_levels = m.team_b_levels THEN 0
+              ELSE -1
             END) AS total_points
           FROM match_players mp1
           JOIN match_players mp2
@@ -238,8 +246,18 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
         playedAt: match.played_at,
         teamA: teams.A,
         teamB: teams.B,
-        teamAScore: match.team_a_levels,
-        teamBScore: match.team_b_levels,
+        teamAScore:
+          match.team_a_levels > match.team_b_levels
+            ? match.team_a_levels
+            : match.team_a_levels < match.team_b_levels
+              ? -1
+              : 0,
+        teamBScore:
+          match.team_b_levels > match.team_a_levels
+            ? match.team_b_levels
+            : match.team_b_levels < match.team_a_levels
+              ? -1
+              : 0,
         isShutout: match.is_shutout === 1,
         isComeback: match.is_comeback === 1,
       }
