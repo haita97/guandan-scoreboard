@@ -27,6 +27,7 @@ export interface PartnershipRow {
   wins: number
   draws: number
   losses: number
+  total_points: number
 }
 
 export interface MatchRow {

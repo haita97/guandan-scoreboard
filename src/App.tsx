@@ -19,6 +19,7 @@ interface LeaderboardEntry {
   comebackWins: number
   comebackLosses: number
   winRate: number
+  partners: PartnerInsight[]
   bestPartner: PartnerInsight | null
   worstPartner: PartnerInsight | null
 }
@@ -26,6 +27,8 @@ interface LeaderboardEntry {
 interface PartnerInsight {
   name: string
   games: number
+  wins: number
+  totalPoints: number
   winRate: number
 }
 
@@ -218,6 +221,24 @@ function PlayerCard({
           )}
         </div>
       </div>
+
+      <details className="partner-history">
+        <summary>查看搭档战绩（{player.partners.length} 位）</summary>
+        {player.partners.length === 0 ? (
+          <p className="partner-history-empty">还没有搭档对局记录。</p>
+        ) : (
+          <ul>
+            {player.partners.map((partner) => (
+              <li key={partner.name}>
+                <strong>{partner.name}</strong>
+                <span>
+                  共同胜 {partner.wins} 场 · 累计 {partner.totalPoints} 分 · 胜率 {partner.winRate.toFixed(1)}% · 共 {partner.games} 局
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </details>
 
       {editing && (
         <div className="avatar-picker" aria-label={`${player.name}可选头像`}>
@@ -741,7 +762,7 @@ function App() {
           ) : loadError ? (
             <div className="inline-state">牌友数据暂不可用。</div>
           ) : players.length === 0 ? (
-            <div className="profile-empty">记下对局后，这里会显示光头榜、绝地反击榜和牌友头像。</div>
+            <div className="profile-empty">记下对局后，这里会显示四类特殊榜单和牌友头像。</div>
           ) : (
             <>
               <div className="special-rankings">

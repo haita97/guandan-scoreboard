@@ -1268,6 +1268,57 @@
   font-size: 9px;
 }
 
+.partner-history {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid #f0ece5;
+}
+
+.partner-history summary {
+  color: #8d6140;
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.partner-history summary:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid var(--red);
+  outline-offset: 3px;
+}
+
+.partner-history ul {
+  display: grid;
+  gap: 7px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.partner-history li {
+  display: grid;
+  gap: 3px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: #fbf7f0;
+}
+
+.partner-history li strong {
+  color: var(--ink);
+  font-size: 10px;
+}
+
+.partner-history li span,
+.partner-history-empty {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.partner-history-empty {
+  margin: 8px 0 0;
+}
+
 .avatar-picker {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

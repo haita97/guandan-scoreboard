@@ -95,7 +95,11 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
               WHEN (mp1.team = 'A' AND m.team_a_levels < m.team_b_levels)
                 OR (mp1.team = 'B' AND m.team_b_levels < m.team_a_levels)
               THEN 1 ELSE 0
-            END) AS losses
+            END) AS losses,
+            SUM(CASE
+              WHEN mp1.team = 'A' THEN m.team_a_levels
+              ELSE m.team_b_levels
+            END) AS total_points
           FROM match_players mp1
           JOIN match_players mp2
             ON mp1.match_id = mp2.match_id
@@ -141,7 +145,13 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
 
     const partnerStats = new Map<
       string,
-      Array<{ name: string; games: number; winRate: number }>
+      Array<{
+        name: string
+        games: number
+        wins: number
+        totalPoints: number
+        winRate: number
+      }>
     >()
     for (const pair of partnershipResult.results ?? []) {
       const decisiveGames = pair.games - pair.draws
@@ -150,6 +160,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
       firstPlayerPairs.push({
         name: pair.player_two,
         games: pair.games,
+        wins: pair.wins,
+        totalPoints: pair.total_points,
         winRate,
       })
       partnerStats.set(pair.player_one_key, firstPlayerPairs)
@@ -158,6 +170,8 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
       secondPlayerPairs.push({
         name: pair.player_one,
         games: pair.games,
+        wins: pair.wins,
+        totalPoints: pair.total_points,
         winRate,
       })
       partnerStats.set(pair.player_two_key, secondPlayerPairs)
@@ -166,7 +180,13 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
     const leaderboard = (leaderboardResult.results ?? [])
       .map((row) => {
         const decisiveGames = row.games - row.draws
-        const eligiblePartners = (partnerStats.get(row.player_key) ?? [])
+        const partners = (partnerStats.get(row.player_key) ?? []).sort(
+          (left, right) =>
+            right.games - left.games ||
+            right.totalPoints - left.totalPoints ||
+            left.name.localeCompare(right.name, 'zh-CN'),
+        )
+        const eligiblePartners = [...partners]
           .filter((partner) => partner.games >= 3)
           .sort(
             (left, right) =>
@@ -189,6 +209,7 @@ export const onRequestGet: PagesFunction<Env> = async ({ env }) => {
           comebackWins: row.comeback_wins,
           comebackLosses: row.comeback_losses,
           winRate: decisiveGames > 0 ? (row.wins / decisiveGames) * 100 : 0,
+          partners,
           bestPartner: eligiblePartners.length > 1 ? eligiblePartners[0] : null,
           worstPartner:
             eligiblePartners.length > 1
