@@ -361,6 +361,36 @@
   font-size: 10px;
 }
 
+.ranking-switch {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 20px;
+  background: #f8eee7;
+}
+
+.ranking-switch button {
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: #996153;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.ranking-switch button[aria-pressed="true"] {
+  background: #fffaf6;
+  color: var(--red);
+  box-shadow: 0 1px 3px rgb(76 49 34 / 12%);
+}
+
+.ranking-switch button:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 2px;
+}
+
 .record-count {
   color: #9e9587;
   font-size: 11px;
@@ -510,6 +540,11 @@
 
 .leaderboard-table .win-rate {
   color: var(--red);
+  font-weight: 600;
+}
+
+.leaderboard-table .total-points {
+  color: #8d6140;
   font-weight: 600;
 }
 

@@ -59,6 +59,8 @@ interface MatchForm {
   isComeback: boolean
 }
 
+type LeaderboardMode = 'winRate' | 'points'
+
 function today(): string {
   const date = new Date()
   const month = String(date.getMonth() + 1).padStart(2, '0')
@@ -307,6 +309,7 @@ function App() {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [leaderboardMode, setLeaderboardMode] = useState<LeaderboardMode>('winRate')
   const [formError, setFormError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [deletingMatchId, setDeletingMatchId] = useState('')
@@ -524,6 +527,18 @@ function App() {
   const players = data?.leaderboard ?? []
   const matches = data?.matches ?? []
   const stats = data?.stats
+  const rankedPlayers = [...players].sort((left, right) =>
+    leaderboardMode === 'points'
+      ? right.totalPoints - left.totalPoints ||
+        right.winRate - left.winRate ||
+        right.wins - left.wins ||
+        right.games - left.games ||
+        left.name.localeCompare(right.name, 'zh-CN')
+      : right.winRate - left.winRate ||
+        right.wins - left.wins ||
+        right.games - left.games ||
+        left.name.localeCompare(right.name, 'zh-CN'),
+  )
 
   return (
     <div className="app-shell" id="home">
@@ -603,9 +618,24 @@ function App() {
                 <span className="section-kicker">BEST OF THE TABLE</span>
                 <h2>家庭排行榜</h2>
               </div>
-              <span className="period-pill">胜率榜</span>
+              <div className="ranking-switch" role="group" aria-label="排行榜排序方式">
+                <button
+                  type="button"
+                  aria-pressed={leaderboardMode === 'winRate'}
+                  onClick={() => setLeaderboardMode('winRate')}
+                >
+                  胜率榜
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={leaderboardMode === 'points'}
+                  onClick={() => setLeaderboardMode('points')}
+                >
+                  积分榜
+                </button>
+              </div>
             </div>
-            <p className="section-description">按胜率排序；平局不计入胜率分母。</p>
+            <p className="section-description">按所选指标排序；胜率不计平局，积分为累计所得分数。</p>
             {loading ? (
               <div className="inline-state">正在读取共享记分数据…</div>
             ) : loadError ? (
@@ -627,16 +657,18 @@ function App() {
                       <th scope="col">排名</th>
                       <th scope="col">牌友</th>
                       <th scope="col">胜率</th>
+                      <th scope="col">积分</th>
                       <th scope="col">胜 / 平 / 负</th>
                       <th scope="col">对局</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {players.map((player, index) => (
+                    {rankedPlayers.map((player, index) => (
                       <tr key={player.name}>
                         <td><span className={`rank-badge rank-${index + 1}`}>{index + 1}</span></td>
                         <td className="player-name">{player.name}</td>
                         <td className="win-rate">{player.winRate.toFixed(1)}%</td>
+                        <td className="total-points">{player.totalPoints}</td>
                         <td>{player.wins} / {player.draws} / {player.losses}</td>
                         <td>{player.games}</td>
                       </tr>
